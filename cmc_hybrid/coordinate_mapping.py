@@ -272,6 +272,32 @@ def vox_to_pix(vox, volume, slides, slide_deck=None, slide2vol=None, vol2slide=N
 
     return pixgrid_all, voxgrid_all, pixgrid_data_all
 
+def vox_to_pix_per_slide(vox, slides, volume):
+    """Like vox_to_pix, but returns results separated by slide.
+
+    :param vox: 1D array of shape (3,)
+    :param slides: list of Image objects
+    :param volume: Image object
+    :return:
+        dict[int, tuple(ndarray, ndarray, ndarray)]:
+            {slide_index: (pixgrid, voxgrid, data)}
+            Only includes slides that have pixels inside the voxel.
+    """
+    slide_masks = slide_vox_intersect(vox, slides, volume)
+    result = {}
+    for idx in range(len(slides)):
+        if slide_masks[idx]:
+            pixgrid2vox, pixgrid = get_pixgrid(vox, slides[idx], volume)
+            mask = in_cube(pixgrid2vox, 1, vox)
+            if np.any(mask):
+                data = utils.get_data(slides[idx])
+                result[idx] = (
+                    pixgrid[mask, :],
+                    pixgrid2vox[mask, :],
+                    map_coordinates(data, pixgrid[mask, :].T, order=0),
+                )
+    return result
+
 
 def vox_to_pix_slidedeck(vox, volume, ori_slides_dir, ret_slides_dir, slide_deck, slide_mapping, slide2vol=None, vol2slide=None, direction="coronal"):
     """Finds slide pixels within a voxel
